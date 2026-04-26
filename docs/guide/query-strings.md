@@ -1,10 +1,10 @@
 # Query Strings
 
-vue-tiny-router preserves query strings during navigation but does not parse them automatically. This keeps the bundle tiny while giving you full control.
+vue-tiny-router preserves query strings and exposes a small parsed `query` object.
 
 ## Reading Query Parameters
 
-Use the standard `URLSearchParams` API in your components:
+Use `useRoute().query` in your components:
 
 ```vue
 <script setup>
@@ -13,20 +13,15 @@ import { useRoute } from 'vue-tiny-router'
 
 const route = useRoute()
 
-const query = computed(() => {
-  const search = route.route?.split('?')[1] || ''
-  return new URLSearchParams(search)
-})
-
 // Access individual params
-const page = computed(() => query.value.get('page') || '1')
-const sort = computed(() => query.value.get('sort') || 'date')
+const page = computed(() => route.query.page || '1')
+const sort = computed(() => route.query.sort || 'date')
 </script>
 ```
 
 ## Navigating with Query Strings
 
-Query strings are passed as part of the path:
+Query strings can be passed as part of the path or as an object:
 
 ```js
 import { useRouter } from 'vue-tiny-router'
@@ -36,9 +31,8 @@ const router = useRouter()
 // Navigate with query params
 router.push('/search?q=vue&page=2')
 
-// Build query strings programmatically
-const params = new URLSearchParams({ q: 'vue', page: '2' })
-router.push(`/search?${params}`)
+// Build query strings through object navigation
+router.push({ path: '/search', query: { q: 'vue', page: 2 } })
 ```
 
 ## Initial Query

@@ -808,6 +808,27 @@ describe('TinyRouter', () => {
       expect(wrapper.vm.route).toBe('/user/abc')
       expect(wrapper.vm.routeParams).toEqual({ id: 'abc' })
     })
+
+    it('does not intercept hash-mode navigation without an app hash', async () => {
+      const routes = [
+          { path: '/', component: Home },
+          { path: '/about', component: About }
+      ]
+
+      const wrapper = mount(TinyRouterFresh, { props: { routes, mode: 'hash' } })
+      vi.runAllTimers()
+      await nextTick()
+
+      const navigateListener = navigationEventListeners.get('navigate')
+      const event = {
+          destination: { url: new URL('http://localhost/other') },
+          preventDefault: vi.fn()
+      }
+
+      expect(() => navigateListener(event)).not.toThrow()
+      expect(event.preventDefault).not.toHaveBeenCalled()
+      expect(wrapper.vm.route).toBe('/')
+    })
   })
 
   describe('Base path (Vite base option)', () => {

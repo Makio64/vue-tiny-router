@@ -57,6 +57,30 @@ describe('Composition API: useRouter/useRoute', () => {
     expect(wrapper.find('.p').text()).toBe('42')
   })
 
+  it('useRoute exposes only read-only route state', async () => {
+    mount(TinyRouter, { props: { routes: [{ path: '/', component: Home }] } })
+    await nextTick()
+
+    const route = useRoute()
+
+    expect(route).toHaveProperty('route')
+    expect(route).toHaveProperty('path')
+    expect(route).toHaveProperty('params')
+    expect(route).toHaveProperty('query')
+    expect(route).toHaveProperty('hash')
+    expect(route).toHaveProperty('name')
+    expect(route).toHaveProperty('matched')
+    expect(route).toHaveProperty('meta')
+    expect('push' in route).toBe(false)
+    expect('replace' in route).toBe(false)
+    expect('beforeEach' in route).toBe(false)
+    expect('afterEach' in route).toBe(false)
+    expect('back' in route).toBe(false)
+    expect('forward' in route).toBe(false)
+    expect('go' in route).toBe(false)
+    expect('component' in route).toBe(false)
+  })
+
   it('useRouter.push navigates and component updates', async () => {
     const routes = [
       { path: '/', component: Home },

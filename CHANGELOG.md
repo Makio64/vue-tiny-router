@@ -2,6 +2,31 @@
 
 All notable changes to `vue-tiny-router` are documented here. Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [semver](https://semver.org/).
 
+## [1.9.0] — 2026-04-26
+
+Feature release for common SPA routing use cases. Library ships at **~2.2 kB brotli** under the 2.2 kB budget.
+
+### Added
+- **Route location objects** — `push()` and `replace()` now accept strings or objects like `{ path, query, hash }` and `{ name, params, query }`.
+- **Query state** — parsed `query` is exposed through `useRoute()`, `useRouter()`, `$router`, and `routeState`.
+- **Named routes** — route records can define `name` and navigate by params.
+- **Hash mode** — `mode="hash"` reads and writes hash URLs while reusing the existing matcher.
+- **Global guards** — `beforeEach(fn)` and `afterEach(fn)` are available from `useRouter()` and `$router`.
+- **Nested layout routes** — route records can define `children`; parent components render child routes through their default slot.
+- **Explicit catch-all support** — `path: '*'`, `path: '/*'`, and `path: '/:pathMatch(.*)*'` can be used for not-found routes.
+- **SSR-safe imports** — browser globals are read through `globalThis` guards.
+
+### Changed
+- `TinyRouter` now accepts `mode: 'history' | 'hash' | 'memory'`; `memoryMode` remains as a backward-compatible shortcut.
+- `routeState` now includes `path`, `query`, `hash`, `name`, and `matched`.
+- Documentation and assistant guidance now describe the expanded release API and 2.2 kB size budget.
+
+### Types
+- [index.d.ts](index.d.ts): added `RouteLocationRaw`, `RouterMode`, global guard types, `name`, `children`, `query`, `hash`, and `matched`.
+
+### Migration
+Existing string navigation and `memoryMode` usage continue to work. Apps can opt into object navigation, route names, hash mode, and nested layouts incrementally.
+
 ## [1.8.1] — 2026-04-23
 
 Hotfix for subpath deployments (apps served from e.g. `example.com/jsmap/`). Library remains at **1.47 kB brotli** (under the 1.5 kB budget).

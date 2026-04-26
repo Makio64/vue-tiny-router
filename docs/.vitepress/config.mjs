@@ -2,7 +2,7 @@ import { defineConfig } from 'vitepress'
 
 export default defineConfig( {
 	title: 'Vue Tiny Router',
-	description: 'A lightweight Vue 3 router (~1.33 kB Brotli) with route params, guards, lazy loading, and redirects',
+	description: 'A lightweight Vue 3 router (~2.2 kB Brotli) with route params, query, guards, nested layouts, lazy loading, and redirects',
 	base: '/vue-tiny-router/',
   
 	head: [
@@ -11,7 +11,7 @@ export default defineConfig( {
 		['meta', { name: 'og:type', content: 'website' }],
 		['meta', { name: 'og:locale', content: 'en' }],
 		['meta', { name: 'og:title', content: 'Vue Tiny Router | Lightweight Vue 3 Router' }],
-		['meta', { name: 'og:description', content: 'A lightweight Vue 3 router (~1.33 kB Brotli) with route params, guards, lazy loading, and redirects' }],
+		['meta', { name: 'og:description', content: 'A lightweight Vue 3 router (~2.2 kB Brotli) with route params, query, guards, nested layouts, lazy loading, and redirects' }],
 		['meta', { name: 'og:site_name', content: 'Vue Tiny Router' }],
 	],
 

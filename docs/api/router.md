@@ -13,8 +13,8 @@ The main router component that renders the current route.
 
 ```javascript
 const routes = [
-  { path: '/', component: Home },
-  { path: '/user/:id', component: UserProfile },
+  { path: '/', name: 'home', component: Home },
+  { path: '/user/:id', name: 'user', component: UserProfile },
   { path: '/about', component: About }
 ]
 ```
@@ -35,10 +35,19 @@ const redirects = {
 #### `memoryMode`
 - **Type:** `Boolean`
 - **Default:** `false`
-- **Description:** Enable memory-only routing (doesn't affect browser URL/history)
+- **Description:** Legacy shortcut for memory-only routing. Prefer `mode="memory"` for new code.
 
 ```vue
 <TinyRouter :routes="routes" :memoryMode="true" />
+```
+
+#### `mode`
+- **Type:** `'history' | 'hash' | 'memory'`
+- **Default:** `'history'`
+- **Description:** Choose browser history URLs, hash URLs, or memory-only routing.
+
+```vue
+<TinyRouter :routes="routes" mode="hash" />
 ```
 
 ### Base path (subpath deployments)
@@ -59,7 +68,7 @@ basePath.value = '/jsmap/'
   <TinyRouter 
     :routes="routes" 
     :redirects="redirects" 
-    :memoryMode="false" 
+    mode="history"
   />
 </template>
 
@@ -105,6 +114,16 @@ Definition of a route object.
 { path: '/user/:id/post/:postId', component: UserPost }
 ```
 
+#### `name`
+- **Type:** `String`
+- **Required:** `false`
+- **Description:** Optional route name for object navigation.
+
+```javascript
+{ path: '/user/:id', name: 'user', component: UserProfile }
+router.push({ name: 'user', params: { id: 123 } })
+```
+
 #### `component`
 - **Type:** `Component`
 - **Required:** `true`
@@ -126,13 +145,30 @@ const routes = [
 ]
 ```
 
+#### `children`
+- **Type:** `Array<RouteObject>`
+- **Required:** `false`
+- **Description:** Nested child routes. Parent components render children through the default slot.
+
+```javascript
+const routes = [
+  {
+    path: '/user/:id',
+    component: UserLayout,
+    children: [
+      { path: 'settings', component: UserSettings }
+    ]
+  }
+]
+```
+
 ## Global Properties
 
 When you install `TinyRouterInstall`, these properties are available on `this.$router`.
 
-### `$router.push(path)`
+### `$router.push(location)`
 - **Type:** `Function`
-- **Parameters:** `path: String`
+- **Parameters:** `location: String | RouteLocation`
 - **Description:** Navigate to a new route
 
 ```javascript
@@ -145,7 +181,15 @@ this.$router.push('/user/123')
 
 // Navigate with anchor
 this.$router.push('/#section')
+
+// Navigate with a route object
+this.$router.push({ name: 'user', params: { id: 123 }, query: { tab: 'posts' } })
 ```
+
+### `$router.replace(location)`
+- **Type:** `Function`
+- **Parameters:** `location: String | RouteLocation`
+- **Description:** Navigate without adding a history entry
 
 ### `$router.route`
 - **Type:** `String` (getter)
@@ -167,6 +211,23 @@ console.log(this.$router.params) // { id: '123' }
 console.log(this.$router.params) // { id: '123', postId: '456' }
 ```
 
+### `$router.query`
+- **Type:** `Object` (getter)
+- **Description:** Parsed query string values.
+
+```javascript
+// For URL '/search?q=vue&page=2'
+console.log(this.$router.query) // { q: 'vue', page: '2' }
+```
+
+### `$router.meta`
+- **Type:** `Object` (getter)
+- **Description:** Metadata from the matched route. Nested routes merge parent and child `meta`.
+
+### `$router.matched`
+- **Type:** `Boolean` (getter)
+- **Description:** Whether the current URL matched a route, including explicit catch-all routes.
+
 ### `$router.component`
 - **Type:** `Component` (getter)
 - **Description:** Get the current component instance
@@ -177,7 +238,21 @@ console.log(this.$router.component) // Current component
 
 ## Route Guards
 
-Components can implement route guards to control navigation.
+Components can implement leave guards, and the router can register global guards.
+
+### `$router.beforeEach(guard)`
+
+Registers a global guard. Return `false` to cancel or return a string/location to redirect.
+
+```javascript
+const remove = this.$router.beforeEach((to, from) => {
+  if (to.meta.requiresAuth) return '/login'
+})
+```
+
+### `$router.afterEach(guard)`
+
+Registers a hook that runs after successful navigation.
 
 ### `beforeRouteLeave(next)`
 
@@ -251,6 +326,8 @@ import {
   defaultRoute,        // Reactive ref for default route
   initialRoute,        // Reactive ref for initial route
   initialQuery,        // Reactive ref for initial query
+  basePath,            // Reactive ref for subpath deployments
+  routeState,          // Reactive current route state
   useRouter,           // Composition API: programmatic navigation + state
   useRoute             // Composition API: reactive route state
 } from 'vue-tiny-router'
@@ -269,9 +346,12 @@ Use these helpers inside `setup()` or `<script setup>` to access router state an
 
 ### `useRouter()`
 - Returns an object with:
-  - `push(path: string)` → navigate to a new route
+  - `push(location)` / `replace(location)` → navigate to a new route
+  - `beforeEach(fn)` / `afterEach(fn)` → global navigation hooks
   - `route: string` → reactive current path
   - `params: Record<string,string>` → reactive params
+  - `query: Record<string,string>` → parsed query
+  - `meta: Record<string,any>` → route meta
   - `component` → current matched component (non-reactive reference)
 
 Example:
@@ -288,6 +368,9 @@ router.push('/about')
 - Returns an object with:
   - `route: string` → reactive current path
   - `params: Record<string,string>` → reactive params
+  - `query: Record<string,string>` → parsed query
+  - `meta: Record<string,any>` → route meta
+  - `matched: boolean` → whether a route matched
 
 Example:
 
@@ -327,13 +410,21 @@ defaultRoute.value = '/dashboard'
 - **Description:** The initial query parameters when the app started
 - **Default:** `window.location.search`
 
+### `basePath`
+- **Type:** `Ref<String>`
+- **Description:** Base path used for subpath deployments
+
+### `routeState`
+- **Type:** `Ref<RouteState>`
+- **Description:** Reactive current route, params, query, hash, meta, and matched state
+
 ## Browser Navigation
 
 Vue Tiny Router automatically handles:
 
 - **Link interception**: Clicks on `<a>` tags are intercepted if they match a route
 - **Back/Forward buttons**: Browser navigation is handled automatically
-- **History API**: Uses `pushState` for navigation (unless in memory mode)
+- **History API**: Uses `pushState` for navigation in history and hash modes
 
 ## Memory Mode
 
@@ -346,4 +437,12 @@ When `memoryMode` is enabled:
 
 ```vue
 <TinyRouter :routes="routes" :memoryMode="true" />
-``` 
+```
+
+## Hash Mode
+
+Hash mode stores the app route after `#`, which is useful for static hosting:
+
+```vue
+<TinyRouter :routes="routes" mode="hash" />
+```

@@ -4,14 +4,20 @@
 [![bundle size](https://img.shields.io/bundlephobia/minzip/vue-tiny-router)](https://bundlephobia.com/package/vue-tiny-router)
 [![license](https://img.shields.io/npm/l/vue-tiny-router.svg)](LICENSE)
 
-A lightweight Vue 3 router. **~1.33 kB Brotli** with all the features you need.
+A lightweight Vue 3 router. **~2.2 kB Brotli** with the common SPA router features most apps need.
 
 ## Why vue-tiny-router?
 
-- 🤏 **Tiny**: ~1.33 kB Brotli
+- 🤏 **Tiny**: ~2.2 kB Brotli
 - ⚡ **Fast**: Minimal overhead, maximum performance
 - 🎯 **Simple**: Easy setup, intuitive API
-- 💪 **Complete**: Route params, guards, lazy loading, redirects
+- 💪 **Complete**: Route params, query, names, guards, nested layouts, lazy loading, redirects
+
+## How It Compares
+
+| Router | Best For | Why choose vue-tiny-router? |
+|--------|----------|-----------------------------|
+| `vue-router` | Large Vue apps needing every router feature | `vue-tiny-router` covers common Vue SPA routing at a fraction of the size |
 
 ## Quick Start
 
@@ -104,27 +110,39 @@ That's it! 🎉
 ## API Reference
 
 ### Router Methods
-- `$router.push(path)` - Navigate to a route (adds history entry)
-- `$router.replace(path)` - Navigate without adding history entry
+- `$router.push(path | location)` - Navigate to a route (adds history entry)
+- `$router.replace(path | location)` - Navigate without adding history entry
 - `$router.back()` - Go back in history
 - `$router.forward()` - Go forward in history
 - `$router.go(n)` - Go to a specific history entry
+- `$router.beforeEach(fn)` - Register a global guard
+- `$router.afterEach(fn)` - Register an after-navigation hook
 - `$router.route` - Current route path
 - `$router.params` - Route parameters object
+- `$router.query` - Parsed query object
 - `$router.meta` - Current route metadata
 
 ### Composables
 - `useRouter()` - Returns an object with:
-  - `push(path)` - Navigate programmatically (adds history entry)
-  - `replace(path)` - Navigate without adding history entry
+  - `push(path | location)` - Navigate programmatically (adds history entry)
+  - `replace(path | location)` - Navigate without adding history entry
   - `back()` / `forward()` / `go(n)` - History navigation
-  - `route` - Reactive current path string
+  - `beforeEach(fn)` / `afterEach(fn)` - Global navigation hooks
+  - `route` / `path` - Reactive current route strings
   - `params` - Reactive params object
+  - `query` - Parsed query object
+  - `hash` - Current hash without `#`
+  - `name` - Current route name
+  - `matched` - Whether a route matched
   - `meta` - Reactive route metadata
   - `component` - Current matched component (non-reactive reference)
 - `useRoute()` - Returns an object with:
-  - `route` - Reactive current path string
+  - `route` / `path` - Reactive current route strings
   - `params` - Reactive params object
+  - `query` - Parsed query object
+  - `hash` - Current hash without `#`
+  - `name` - Current route name
+  - `matched` - Whether a route matched
   - `meta` - Reactive route metadata
 
 ### Component Props
@@ -132,7 +150,8 @@ That's it! 🎉
 <TinyRouter 
   :routes="routes"           // Required: Array of route objects
   :redirects="redirects"     // Optional: Redirect mappings
-  :memoryMode="false"        // Optional: In-memory routing
+  mode="history"             // Optional: "history", "hash", or "memory"
+  :memoryMode="false"        // Optional: legacy shortcut for mode="memory"
   :scrollSmooth="false"      // Optional: smooth scrolling on navigation
 />
 ```
@@ -162,6 +181,25 @@ Access dynamic route segments:
 this.$router.params.id // "123"
 ```
 
+### Query Strings
+Query strings are parsed into a small object and can also be written through object navigation:
+
+```js
+router.push({ path: '/search', query: { q: 'vue', page: 2 } })
+route.query.q // "vue"
+```
+
+### Named Routes
+Add `name` to a route and navigate with params:
+
+```js
+const routes = [
+  { path: '/user/:id', name: 'user', component: User }
+]
+
+router.push({ name: 'user', params: { id: 42 } })
+```
+
 ### Route Meta
 Attach metadata to routes for page titles, auth checks, etc:
 ```js
@@ -184,6 +222,30 @@ export default {
     this.saveData().then(next)
   }
 }
+```
+
+Global guards are return-based to stay compact:
+
+```js
+const remove = router.beforeEach((to, from) => {
+  if (to.meta.requiresAuth && !isLoggedIn()) return '/login'
+  if (hasUnsavedChanges()) return false
+})
+```
+
+### Nested Layouts
+Use `children` for nested layouts. Parent components render children through their default slot:
+
+```js
+const routes = [
+  {
+    path: '/user/:id',
+    component: UserLayout,
+    children: [
+      { path: 'settings', component: UserSettings }
+    ]
+  }
+]
 ```
 
 ### Lazy Loading
@@ -219,6 +281,13 @@ Perfect for embedded apps or testing:
 <TinyRouter :routes="routes" :memoryMode="true" />
 ```
 
+### Hash Mode
+Use hash URLs for static hosting:
+
+```vue
+<TinyRouter :routes="routes" mode="hash" />
+```
+
 ### Automatic Link Interception
 `vue-tiny-router` automatically intercepts clicks on `<a>` tags. If the link's destination is a route managed by the router, it will prevent a page reload and handle it as an in-app navigation. For all other links (external sites or unhandled paths), it will allow the browser's default behavior. No configuration is needed.
 
@@ -233,7 +302,11 @@ Most common patterns work the same:
 | `$router.back()` | `$router.back()` ✅ |
 | `$router.go(n)` | `$router.go(n)` ✅ |
 | `$route.params` | `$router.params` ✅ |
+| `$route.query` | `$router.query` ✅ |
 | `$route.meta` | `$router.meta` ✅ |
+| Named routes | Named routes ✅ |
+| Nested routes | Nested layout routes ✅ |
+| Global guards | Global guards ✅ |
 | `beforeRouteLeave` | `beforeRouteLeave` ✅ |
 | Lazy loading | Lazy loading ✅ |
 
@@ -248,7 +321,11 @@ pnpm run dev
 
 The example demonstrates all features including:
 - Route parameters
+- Query strings
+- Named routes
 - Route guards  
+- Nested layouts
+- Hash mode
 - Anchor links
 - Memory mode
 - Redirects
@@ -268,12 +345,10 @@ Works in all modern browsers that support ES6+ and the History API.
 ## Limitations
 
 This library is intentionally tiny and focuses on the 80% use cases:
-- No nested routes or child routes
-- No named routes or route names
-- No history mode configuration (uses browser History API when not in memory mode)
-- No automatic query parsing (query string is appended as-is; parse it in your component if needed)
-- No per-route guards (supports component-level `beforeRouteLeave` only)
-- No SSR integration
+- No named views
+- No route-level `beforeEnter` guards
+- No advanced scroll behavior callback
+- No Vue Router DevTools integration
 
 If you need these features, consider using `vue-router`.
 

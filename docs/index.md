@@ -4,7 +4,7 @@ layout: home
 hero:
   name: "Vue Tiny Router"
   text: "Lightweight Vue 3 Router"
-  tagline: "Only ~1.33 kB Brotli with all the features you need"
+  tagline: "Only ~2.2 kB Brotli with common SPA router features"
   actions:
     - theme: brand
       text: Get Started
@@ -19,7 +19,7 @@ hero:
 features:
   - icon: "•"
     title: Incredibly Small
-    details: Only ~1.33 kB Brotli - perfect for performance-conscious applications
+    details: Only ~2.2 kB Brotli - perfect for performance-conscious applications
   - icon: "•"
     title: Lightning Fast
     details: Minimal overhead with maximum performance
@@ -98,8 +98,10 @@ this.$router.push('/about')
 
 | Router | Bundle Size (Brotli) | Features |
 |--------|----------------------|----------|
-| vue-tiny-router | **~1.33 kB** | Route params, guards, lazy loading, redirects, anchor links, memory mode |
+| vue-tiny-router | **~2.2 kB** | Route params, query, guards, nested layouts, lazy loading, redirects, anchor links, history/hash/memory modes |
 | vue-router | ~34kb | Full-featured router with extensive API |
+
+Vue Tiny Router hits the sweet spot for Vue apps: much smaller than the official full router, while still covering common SPA routing needs.
 
 ### Perfect For
 
