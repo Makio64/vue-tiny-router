@@ -24,6 +24,8 @@ When navigating to a URL with a hash fragment (e.g. `/about#team`), the router:
 
 No additional configuration is required.
 
+A link to another fragment of the current page only scrolls: the page is not re-created, and its `beforeRouteLeave` is not called. Back and forward leave the scroll position to the browser, which restores where you were.
+
 ## Custom Behavior
 
 If you need custom scroll logic, you can watch `$router.route`:

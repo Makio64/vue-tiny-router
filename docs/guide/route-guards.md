@@ -7,11 +7,11 @@ editLink: true
 
 Route guards are functions that are called before a navigation event, allowing you to control or cancel the navigation. They are perfect for implementing authentication, preventing users from leaving a page with unsaved changes, or logging analytics events.
 
-`vue-tiny-router` provides a simple yet effective in-component guard: `beforeRouteLeave`.
+`vue-tiny-router` provides component leave guards and compact global guards.
 
 ## `beforeRouteLeave`
 
-The `beforeRouteLeave` guard is triggered when the user attempts to navigate away from the component where the guard is defined.
+The `beforeRouteLeave` guard is triggered when the user attempts to navigate away from the component where the guard is defined. Moving to another `#fragment` of the same page does not leave it, so the guard is not called.
 
 To use it, add a `beforeRouteLeave` method to your component. This method will receive one argument:
 - `next`: A function that you must call to resolve the navigation. If you don't call `next()`, the navigation will be blocked.
@@ -99,8 +99,25 @@ methods: {
 // ...
 ```
 
-:::tip Note on Global Guards
-`vue-tiny-router` focuses on simplicity and keeps guards component-centric. It does not provide global guards like `beforeEach` or `afterEach` found in `vue-router`. If you need global logic, you can implement it in your root `App.vue` component by watching for changes to `$router.route`.
-:::
+## Global Guards
+
+Use `beforeEach` for auth checks, redirects, and global cancellation. Guards receive `to` and `from`; return `false` to cancel or return a path/location to redirect.
+
+```js
+const router = useRouter()
+
+const removeGuard = router.beforeEach((to) => {
+  if (to.meta.requiresAuth && !isLoggedIn()) return '/login'
+  if (to.path === '/blocked') return false
+})
+```
+
+Use `afterEach` for analytics or page-view logging:
+
+```js
+const removeAfter = router.afterEach((to, from) => {
+  analytics.page(to.route)
+})
+```
 
 Next, let's learn how to set up [Redirects](./redirects.md) to handle old or alternative URLs. 

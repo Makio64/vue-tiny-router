@@ -176,13 +176,10 @@ These features are supported but with different syntax:
 
 These vue-router features are **not** included to keep the bundle small:
 
-- Named routes
-- Nested routes
-- Route meta fields
-- beforeEach/afterEach global guards
-- History modes (only uses history API)
+- Named views
+- Per-route `beforeEnter` guards
+- Navigation failure objects
 - Route aliases
-- Route matching priority
 - Transition animations (use CSS instead)
 
 ## Migration Steps
@@ -264,7 +261,7 @@ Find and replace these patterns in your components:
 // Replace these
 this.$route.params     → this.$router.params
 this.$route.path       → this.$router.route
-this.$route.query      → Not available (use window.location.search)
+this.$route.query      → this.$router.query
 
 // These stay the same
 this.$router.push()    → this.$router.push() ✅
@@ -320,28 +317,24 @@ this.$route.params.id
 this.$router.params.id
 ```
 
-### Issue: Named routes not working
+### Issue: Named route params
 
-**Problem:** Using named routes like `{ name: 'user' }`
+**Problem:** Building named routes manually
 
-**Solution:** Use path-based navigation:
+**Solution:** Add `name` to the route and use object navigation:
 
 ```javascript
-// ❌ Old way
+// ✅ Supported
 this.$router.push({ name: 'user', params: { id: 123 } })
-
-// ✅ New way
-this.$router.push('/user/123')
 ```
 
-### Issue: Nested routes missing
+### Issue: Nested route layouts
 
 **Problem:** Having nested route structures
 
-**Solution:** Flatten your routes or consider if you need vue-router instead:
+**Solution:** Use `children`; parent components render child routes through `<slot />`:
 
 ```javascript
-// ❌ Old way (nested)
 {
   path: '/user',
   component: User,
@@ -350,11 +343,16 @@ this.$router.push('/user/123')
     { path: 'settings', component: Settings }
   ]
 }
+```
 
-// ✅ New way (flat)
-{ path: '/user', component: User },
-{ path: '/user/profile', component: Profile },
-{ path: '/user/settings', component: Settings }
+```vue
+<!-- User.vue -->
+<template>
+  <section>
+    <UserNav />
+    <slot />
+  </section>
+</template>
 ```
 
 ## When to Migrate
@@ -364,23 +362,22 @@ this.$router.push('/user/123')
 - Simple routing needs
 - Performance-critical applications
 - Embedded Vue apps
-- Apps with < 10 routes
+- Apps with straightforward route trees
 - Apps that don't use advanced vue-router features
 
 ### ❌ Keep vue-router if you need:
 
-- Nested routes
-- Named routes
-- Complex route matching
-- Global navigation guards
-- Route meta fields
-- Multiple router instances
+- Named views
+- Complex route matching and aliases
+- Per-route `beforeEnter` guards
+- Navigation failure objects
+- Deep SSR framework integration
 
 ## Performance Benefits
 
 After migration, you'll see:
 
-- **Bundle size reduction**: ~33kb smaller (vue-router ~34kb → vue-tiny-router ~1kb)
+- **Bundle size reduction**: ~32kb smaller (vue-router ~34kb → vue-tiny-router ~2.2kb)
 - **Faster initial load**: Less JavaScript to parse and execute
 - **Reduced memory usage**: Simpler router implementation
 

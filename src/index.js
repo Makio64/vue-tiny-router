@@ -1,4 +1,4 @@
-import TinyRouter, { defaultRoute, initialQuery, initialRoute, TinyRouterInstall, useRoute, useRouter } from './components/TinyRouter.vue'
+import TinyRouter, { basePath, defaultRoute, initialQuery, initialRoute, routeState, TinyRouterInstall, useRoute, useRouter } from './components/TinyRouter.vue'
 
 export default TinyRouter
-export { defaultRoute, initialQuery, initialRoute, TinyRouter, TinyRouterInstall, useRoute, useRouter }
+export { basePath, defaultRoute, initialQuery, initialRoute, routeState, TinyRouter, TinyRouterInstall, useRoute, useRouter }
