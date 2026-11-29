@@ -2,6 +2,31 @@
 
 All notable changes to `vue-tiny-router` are documented here. Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [semver](https://semver.org/).
 
+## [1.10.0] — 2026-11-29
+
+Fix release: the router stops taking over navigations that belong to the browser. Library ships at **2.15 kB brotli** (from 2.20 kB).
+
+### Fixed
+- **`location.reload()` reloads again.** The Navigation API listener cancelled every navigation that matched a route, reloads included.
+- **Back/forward.** `history.back()` and `$router.back()` after a link click pushed a new entry instead of going back, so repeated backs bounced between two pages; the browser back button left stray forward entries. Traversals are now left to `popstate`.
+- **An app's own `history.pushState()` / `replaceState()`** were cancelled and replayed as router pushes (a new history entry and a remounted page). They now only change the URL.
+- **`location.replace()`** replaces the current entry instead of pushing one.
+- **Downloads and form posts** are left to the browser, even when a catch-all route matches.
+- **Mixed params and catch-alls** such as `/files/:id/:rest(.*)*` returned their params under swapped names.
+- **Unmounted routers** kept answering `popstate` / `hashchange` and kept writing `routeState`. They now remove their listeners, and `$router` falls back to the previous router.
+- **Async `beforeEach`**: an older navigation could finish after a newer one and win. The latest navigation wins.
+- **Routes kept in `data()`** caused Vue's "received a Component that was made a reactive object" warning, and `$router.component` returned a proxy.
+- **Nested layouts** stay mounted while their child routes change; they remounted on every navigation.
+- **A fragment-only navigation** (`#team`) scrolls without re-creating the page.
+
+### Changed
+- The README showed `beforeRouteLeave(next, to)`; the guard has only ever received `next`.
+- Internals: a `routers` stack replaces the single `TinyRouterInstance`, `apply()` is folded into `proceed()`, and route records stay off Vue's reactivity.
+
+### Types
+- `$router` is declared on `'vue'`, as Vue's docs recommend, instead of `'@vue/runtime-core'`. With pnpm's strict layout `@vue/runtime-core` does not resolve from the app, so `this.$router` was untyped (TS2339).
+- `exports` lists `types` before `import`.
+
 ## [1.9.0] — 2026-04-26
 
 Feature release for common SPA routing use cases. Library ships at **~2.2 kB brotli** under the 2.2 kB budget.

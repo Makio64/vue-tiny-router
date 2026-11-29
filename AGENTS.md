@@ -45,7 +45,10 @@ Exported from [src/index.js](src/index.js) (typed in [index.d.ts](index.d.ts)):
 - Route matching is cached per flattened `route.path` in `regexCache` — invalidation isn't needed because routes are static per mount, but be aware when adding dynamic route support.
 - `flatRoutes()` turns `children` into matchable records with a component chain; parent components render children through their default slot.
 - `routerAPI()` is the single source of truth for both `$router` and `useRouter()` — keep them in sync by editing that factory, not by forking.
-- `routeState` (exported ref) drives reactivity; update it through `apply()` / `proceed()` so watchers fire.
+- `routeState` (exported ref) drives reactivity; update it through `proceed()` so watchers fire.
+- `routers` is a stack: the Navigation API listener, `$router` and `useRouter()` outside a component act on the last mounted router, and fall back to the previous one when it unmounts.
+- Route records (`rs`) and `views` stay off Vue's reactivity on purpose: route components must stay raw.
+- The `navigate` listener only takes over link clicks and `location` changes that lead to a route. Reloads, back/forward (`popstate` handles them), `history.pushState` / `replaceState`, downloads and form posts stay the browser's; [tests/unit/NavigationFixes.spec.js](tests/unit/NavigationFixes.spec.js) holds these rules.
 
 ## Don't
 - Don't add a heavier history abstraction — `mode`, `memoryMode`, and direct `history.*` calls are intentional.

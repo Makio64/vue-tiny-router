@@ -1,14 +1,14 @@
 {
   "name": "vue-tiny-router",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "type": "module",
   "description": "A lightweight Vue 3 router (~2.2 kB Brotli) with params, query, guards, nested layouts, lazy loading, and redirects",
   "main": "src/index.js",
   "module": "src/index.js",
   "exports": {
     ".": {
-      "import": "./src/index.js",
-      "types": "./index.d.ts"
+      "types": "./index.d.ts",
+      "import": "./src/index.js"
     }
   },
   "types": "index.d.ts",

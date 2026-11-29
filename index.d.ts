@@ -15,7 +15,7 @@ export interface RedirectsMap {
 export interface TinyRouterProps {
   routes: Route[]
   redirects?: RedirectsMap
-  memoryMode?: boolean,
+  memoryMode?: boolean
   mode?: RouterMode
   scrollSmooth?: boolean
 }
@@ -80,8 +80,9 @@ declare const TinyRouter: Component & { props: TinyRouterProps }
 export default TinyRouter
 export { TinyRouter }
 
-declare module '@vue/runtime-core' {
-    interface ComponentCustomProperties {
-        $router: RouterAPI
-    }
+// Augment 'vue', not '@vue/runtime-core': only 'vue' is sure to resolve from the app (pnpm, Yarn PnP)
+declare module 'vue' {
+  interface ComponentCustomProperties {
+    $router: RouterAPI
+  }
 }

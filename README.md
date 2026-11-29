@@ -217,7 +217,7 @@ document.title = route.meta.title
 Prevent navigation or add animations:
 ```js
 export default {
-  beforeRouteLeave(next, to) {
+  beforeRouteLeave(next) {
     // Do something async, then call next()
     this.saveData().then(next)
   }
@@ -290,6 +290,8 @@ Use hash URLs for static hosting:
 
 ### Automatic Link Interception
 `vue-tiny-router` automatically intercepts clicks on `<a>` tags. If the link's destination is a route managed by the router, it will prevent a page reload and handle it as an in-app navigation. For all other links (external sites or unhandled paths), it will allow the browser's default behavior. No configuration is needed.
+
+Reloads, back/forward, downloads, form posts and your own `history.pushState()` / `replaceState()` calls stay with the browser, so an app can still update the URL without navigating.
 
 ## Migration from vue-router
 

@@ -1,8 +1,7 @@
 <script>
-import { getCurrentInstance, h, ref } from 'vue'
+import { getCurrentInstance, h, ref, toRaw } from 'vue'
 
-let TinyRouterInstance
-let isNavigatingProgrammatically = false
+const routers = []
 const regexCache = {}
 const drop = ( list, item ) => list.splice( list.indexOf( item ), list.includes( item ) )
 const win = globalThis
@@ -16,29 +15,15 @@ const stripBase = p => p === base ? '/' : p.startsWith( base + '/' ) ? p.slice( 
 export const defaultRoute = ref( null )
 export const initialRoute = ref( loc.pathname || '/' )
 export const initialQuery = ref( loc.search || '' )
-export const routeState = ref( { route: initialRoute.value + initialQuery.value, path: initialRoute.value, params: {}, query: {}, meta: {}, matched: false } )
-const state = routeState.value
 
 const splitPath = path => {
-	const hashAt = path.indexOf( '#' )
-	const hash = hashAt > -1 ? path.slice( hashAt ) : ''
-	const noHash = hashAt > -1 ? path.slice( 0, hashAt ) : path
-	const queryAt = noHash.indexOf( '?' )
-	return {
-		path: noHash.slice( 0, queryAt > -1 ? queryAt : noHash.length ) || '/',
-		search: queryAt > -1 ? noHash.slice( queryAt ) : '',
-		hash
-	}
+	const [, p, search = '', hash = ''] = path.match( /^([^?#]*)(\?[^#]*)?(#[^]*)?/ )
+	return { path: p || '/', search, hash }
 }
 
-const readQuery = search => Object.fromEntries( new URLSearchParams( search ) )
-
-const writeQuery = query => ( query = query && new URLSearchParams( query ).toString() ) ? '?' + query : ''
-
 const cleanPath = path => {
-	const parts = splitPath( path )
-	const pathname = stripBase( ( parts.path[0] === '/' ? parts.path : '/' + parts.path ).replace( /\/{2,}/g, '/' ) )
-	return pathname + parts.search + parts.hash
+	const { path: p, search, hash } = splitPath( path )
+	return stripBase( ( '/' + p ).replace( /\/{2,}/g, '/' ) ) + search + hash
 }
 
 const flatRoutes = ( routes, parent = '', chain = [], meta = {} ) => routes.flatMap( route => {
@@ -47,65 +32,50 @@ const flatRoutes = ( routes, parent = '', chain = [], meta = {} ) => routes.flat
 	return [record, ...( route.children ? flatRoutes( route.children, path, record.chain, record.meta ) : [] )]
 } )
 
-const routePath = ( location, routes ) => {
-	if ( typeof location === 'string' ) return cleanPath( location )
-	const route = location.name && routes.find( r => r.name === location.name )
-	let path = location.path || route?.path || '/'
-	route && ( path = path.replace( /:([^/(]+)(?:\([^)]*\)\*)?/g, ( _, key ) => encodeURIComponent( location.params?.[key] ?? '' ) ) )
-	return cleanPath( path + writeQuery( location.query ) + ( location.hash ? location.hash[0] === '#' ? location.hash : '#' + location.hash : '' ) )
+// One pass, so param names stay in the order of their groups: a last param is optional, ':rest(.*)*' takes the rest, '*' anything
+const compile = path => {
+	const keys = []
+	const regex = new RegExp( '^' + path.replace( /(\/?):([^/(]+)(\(\.\*\)\*)?|\*+/g, ( all, slash, key, rest, at ) => {
+		if ( !key ) return '.*'
+		keys.push( key )
+		return rest ? slash + '(.*)' : at + all.length < path.length ? slash + '([^/]*)' : '(?:' + slash + '([^/]*))?'
+	} ) + '/?$' )
+	return { regex, keys }
 }
 
-const findMatch = ( path, routes, redirects = {} ) => {
-	const pathOnly = splitPath( path ).path
-	const resolved = redirects[pathOnly] || pathOnly
-	if ( !resolved ) return { route: null, params: {}, resolved: pathOnly }
-
-	// Check exact matches first
-	const exactMatch = routes.find( r =>  r.path === resolved || r.path === resolved + '/' || r.path + '/' === resolved )
-	if ( exactMatch ) return { route: exactMatch, params: {}, resolved }
-
-	// Check parameterized and wildcard routes
-	for ( const route of routes ) {
-		if ( !regexCache[route.path] ) {
-			const paramNames = []
-			let pattern = route.path
-			const pathMatch = pattern.includes( '(.*)*' )
-			pattern = pattern.replace( /:([^/(]+)\(\.\*\)\*/g, ( _, name ) => {
-				paramNames.push( name )
-				return '(.*)'
-			} )
-			// Support wildcard catch-all (e.g., /* or /user/*)
-			if ( !pathMatch && pattern.includes( '*' ) ) pattern = pattern.replace( /\*+/g, '.*' )
-			pattern = pattern.replace( /:([^/]+)/g, ( _, name ) => {
-				paramNames.push( name )
-				return '([^/]*)'
-			} )
-
-			// Make last segment optional if it has a param
-			if ( /:[^/]+$/.test( route.path ) ) {
-				const i = pattern.lastIndexOf( '/([^/]*)' )
-				if ( i > 0 ) pattern = pattern.slice( 0, i ) + '(?:' + pattern.slice( i ) + ')?'
-			}
-			regexCache[route.path] = { regex: new RegExp( '^' + pattern + '/?$' ), paramNames }
-		}
-
-		const { regex, paramNames } = regexCache[route.path]
+// Exact paths win over params and wildcards, whatever their order
+const findMatch = ( path, routes, redirects ) => {
+	const p = splitPath( path ).path
+	const resolved = redirects?.[p] || p
+	let params = {}
+	const route = routes.find( r => r.path === resolved || r.path === resolved + '/' || r.path + '/' === resolved ) || routes.find( r => {
+		const { regex, keys } = regexCache[r.path] ||= compile( r.path )
 		const match = resolved.match( regex )
-		if ( match ) {
-			const params = paramNames.reduce( ( acc, name, i ) => {
-				acc[name] = match[i + 1] || ''
-				return acc
-			}, {} )
-			return { route, params, resolved }
-		}
-	}
+		return match && ( params = Object.fromEntries( keys.map( ( key, i ) => [key, match[i + 1] || ''] ) ) )
+	} )
+	return { route, params, resolved }
+}
 
-	return { route: null, params: {}, resolved }
+const routePath = ( location, routes ) => {
+	if ( typeof location === 'string' ) return cleanPath( location )
+	const { name, params, query, hash } = location
+	const route = name && routes.find( r => r.name === name )
+	const path = ( location.path || route?.path || '/' ).replace( /:([^/(]+)(\(\.\*\)\*)?/g, ( param, key, rest ) => route ? ( rest ? encodeURI : encodeURIComponent )( params?.[key] ?? '' ) : param )
+	const search = query && new URLSearchParams( query ) + ''
+	return cleanPath( path + ( search ? '?' + search : '' ) + ( hash ? '#' + hash.replace( /^#/, '' ) : '' ) )
 }
 
 const routeInfo = ( path, { params, route } ) => {
-	const parts = splitPath( path )
-	return { route: path, path: parts.path, params, query: readQuery( parts.search ), hash: parts.hash.slice( 1 ), meta: route?.meta || {}, name: route?.name, matched: !!route }
+	const { path: p, search, hash } = splitPath( path )
+	return { route: path, path: p, params, query: Object.fromEntries( new URLSearchParams( search ) ), hash: hash.slice( 1 ), meta: route?.meta || {}, name: route?.name, matched: !!route }
+}
+
+export const routeState = ref( routeInfo( initialRoute.value + initialQuery.value, { params: {} } ) )
+const state = routeState.value
+
+const browserRoute = ( router, first ) => {
+	const { pathname, search, hash = '' } = win.location || {}
+	return router.rm === 'hash' ? hash.startsWith( '#/' ) ? hash.slice( 1 ) : '/' : ( first && initialRoute.value || pathname || '/' ) + ( first && initialQuery.value || search || '' ) + hash
 }
 
 const TinyRouter = {
@@ -117,81 +87,59 @@ const TinyRouter = {
 		mode: String,
 		scrollSmooth: Boolean
 	},
-	data: () => ( { route: '', routeParams: {}, views: [], rs: [], rm: '', bg: [], ag: [], s: {} } ),
+	data: () => ( { route: '', routeParams: {}, s: {} } ),
 	created() {
-		TinyRouterInstance = this
-		this.rs = flatRoutes( this.routes )
-		this.rm = this.memoryMode ? 'memory' : this.mode || 'history'
+		routers.push( this )
+		// Not reactive: route components must stay raw (no Vue warning, no proxy as $router.component), and views only change with route
+		Object.assign( this, { rs: flatRoutes( toRaw( this.routes ) ), views: [], bg: [], ag: [], n: 0, rm: this.memoryMode ? 'memory' : this.mode || 'history' } )
 		base = basePath.value.replace( /\/$/, '' ) // '/' → '', '/jsmap/' or '/jsmap' → '/jsmap'
-		if ( this.rm !== 'memory' ) {
-			win.addEventListener?.( this.rm === 'hash' ? 'hashchange' : 'popstate', () => this.push( this.browserRoute(), true ) )
-		}
-		this.push( defaultRoute.value ? defaultRoute.value + ( initialQuery.value || '' ) : this.browserRoute( true ), true )
+		this.e = this.rm !== 'memory' && ( this.rm === 'hash' ? 'hashchange' : 'popstate' )
+		this.l = () => this.push( browserRoute( this ), true )
+		this.e && win.addEventListener?.( this.e, this.l )
+		this.push( defaultRoute.value ? defaultRoute.value + ( initialQuery.value || '' ) : browserRoute( this, true ), true )
+	},
+	unmounted() {
+		drop( routers, this )
+		win.removeEventListener?.( this.e, this.l )
 	},
 	render() {
-		const child = this.views.reduceRight( ( slot, component, i ) => () => h( component, { key: this.route + i, ref: i === this.views.length - 1 ? 'activeView' : undefined, routeParams: this.s.params }, slot && { default: slot } ), null )
-		return child?.() || null
+		const { views, route } = this
+		const last = views.length - 1
+		// Layouts stay mounted while their children change; the page itself is re-created when the path or query changes
+		return views.reduceRight( ( slot, component, i ) => () => h( component, { key: i < last ? i : route.split( '#' )[0], ref: i < last ? undefined : 'activeView', routeParams: this.s.params }, slot && { default: slot } ), null )?.() || null
 	},
 	methods: {
-		browserRoute( first = false ) {
-			const location = win.location || {}
-			const path = first ? initialRoute.value || location.pathname : location.pathname
-			const search = first ? initialQuery.value || location.search : location.search
-			return this.rm === 'hash' ? ( location.hash?.startsWith( '#/' ) ? location.hash.slice( 1 ) : '/' ) : ( path || '/' ) + ( search || '' ) + ( location.hash || '' )
-		},
-		apply( path, match = findMatch( path, this.rs, this.redirects ) ) {
-			const route = match.route
+		proceed( path, pop, replace, match = findMatch( path, this.rs, this.redirects ) ) {
+			const first = !this.route
+			if ( !pop && this.rm !== 'memory' ) history[replace ? 'replaceState' : 'pushState']( null, '', base + ( this.rm === 'hash' ? '#' : '' ) + path )
+			if ( !match.route ) console.warn( `Route "${match.resolved}" not found` )
+			this.views = match.route?.chain || [this.rs[0]?.component]
 			this.routeParams = match.params
-			this.views = route ? route.chain : [this.routes[0]?.component]
-			if ( !route ) console.warn( `Route "${match.resolved}" not found` )
-			this.s = routeInfo( path, match )
-			Object.assign( state, this.s )
-			return this.s
-		},
-		async navigate( path, _isPop = true, _isReplace = false ) {
-			const match = findMatch( path, this.rs, this.redirects )
-			const to = routeInfo( path, match )
-			const from = { ...this.s }
-			for ( const guard of this.bg ) {
-				const next = await guard( to, from )
-				if ( next === false ) return
-				if ( next ) return this.push( next, false, _isReplace )
-			}
-			this.proceed( path, _isPop, _isReplace, match )
-			this.ag.forEach( guard => guard( this.s, from ) )
-		},
-		proceed( path, _isPop = true, _isReplace = false, match ) {
-			if ( !_isPop ) {
-				isNavigatingProgrammatically = true
-				setTimeout( () => { isNavigatingProgrammatically = false }, 0 )
-				if ( this.rm !== 'memory' ) {
-					history[_isReplace ? 'replaceState' : 'pushState']( null, '', base + ( this.rm === 'hash' ? '#' : '' ) + path )
-				}
-			}
+			Object.assign( state, this.s = routeInfo( path, match ) )
 			this.route = path
-			this.apply( path, match )
-
-			const first = !this._f
-			this._f = true
 			if ( first ) return
-
-			const [, hash = ''] = path.split( '#' )
+			const { hash } = this.s
 			const behavior = this.scrollSmooth ? 'smooth' : 'auto'
-			requestAnimationFrame( () => {
-				if ( hash ) {
-					document.getElementById( decodeURIComponent( hash ) )?.scrollIntoView( { behavior } )
-				} else {
-					window.scrollTo( { top: 0, left: 0, behavior } )
-				}
-			} )
-		}
-		,
-		push( location, _isPop = false, _isReplace = false ) {
+			requestAnimationFrame( () => hash ? document.getElementById( decodeURIComponent( hash ) )?.scrollIntoView( { behavior } ) : win.scrollTo( { top: 0, left: 0, behavior } ) )
+		},
+		push( location, pop, replace ) {
 			const path = routePath( location, this.rs )
 			if ( path === this.route ) return
-			const leaveGuard = this.$refs.activeView?.beforeRouteLeave
-			const go = () => this.navigate( path, _isPop, _isReplace )
-			return leaveGuard ? leaveGuard( go ) : go()
+			const go = async () => {
+				const match = findMatch( path, this.rs, this.redirects )
+				const to = routeInfo( path, match )
+				const from = { ...this.s }
+				const id = ++this.n
+				for ( const guard of this.bg ) {
+					const next = await guard( to, from )
+					if ( id !== this.n || next === false ) return // a newer navigation started while this guard ran, or the guard cancelled
+					if ( next ) return this.push( next, false, replace )
+				}
+				this.proceed( path, pop, replace, match )
+				this.ag.forEach( guard => guard( this.s, from ) )
+			}
+			const leave = this.$refs.activeView?.beforeRouteLeave
+			return leave ? leave( go ) : go()
 		},
 		replace( location ) { return this.push( location, false, true ) },
 		beforeEach( guard ) {
@@ -205,18 +153,19 @@ const TinyRouter = {
 	}
 }
 
-win.navigation?.addEventListener( "navigate", event => {
-	const { pathname, search, hash, origin } = new URL( event.destination.url )
-	if ( isNavigatingProgrammatically || origin !== win.location?.origin || !TinyRouterInstance ) return
+win.navigation?.addEventListener( 'navigate', event => {
+	const router = routers.at( -1 )
+	const { destination: to, navigationType: type } = event
+	const { pathname, search, hash, origin } = new URL( to.url )
+	// Take over link clicks and location changes that lead to a route. Reloads, back/forward (popstate),
+	// history.pushState/replaceState (the router's own and the app's), downloads and form posts stay the browser's.
+	if ( !router || type === 'reload' || type === 'traverse' || to.sameDocument && !event.hashChange || event.downloadRequest != null || event.formData || origin !== win.location?.origin ) return
 
-	const stripped = TinyRouterInstance.rm === 'hash' ? hash.startsWith( '#/' ) && hash.slice( 1 ) : stripBase( pathname )
-	if ( !stripped || base && stripped === pathname ) return // link outside base → let the browser handle it
-
-	const { route } = findMatch( stripped, TinyRouterInstance.rs, TinyRouterInstance.redirects )
-	if ( !route ) return
+	const stripped = router.rm === 'hash' ? hash.startsWith( '#/' ) && hash.slice( 1 ) : stripBase( pathname )
+	if ( !stripped || base && stripped === pathname || !findMatch( stripped, router.rs, router.redirects ).route ) return // outside the base, or no route
 
 	event.preventDefault()
-	TinyRouterInstance.push( TinyRouterInstance.rm === 'hash' ? stripped : stripped + search + hash )
+	router.push( router.rm === 'hash' ? stripped : stripped + search + hash, false, type === 'replace' )
 } )
 
 export default TinyRouter
@@ -224,7 +173,7 @@ export default TinyRouter
 export { TinyRouter }
 
 const routerAPI = router => {
-	const r = () => router || TinyRouterInstance
+	const r = () => router || routers.at( -1 )
 	const s = () => r()?.s || state
 	return {
 		push( location ) { return r()?.push( location ) },
@@ -248,7 +197,7 @@ const routerAPI = router => {
 
 /**
  * Vue plugin installer — registers the <TinyRouter> component and the $router
- * global. $router reads through TinyRouterInstance to preserve the original
+ * global. $router reads through the last mounted router to preserve the original
  * pre-mount semantics (route/params/component are undefined until mounted).
  * @usage app.use(TinyRouterInstall)
  */
@@ -259,6 +208,6 @@ export const TinyRouterInstall = {
 	}
 }
 
-export const useRouter = () => routerAPI( !getCurrentInstance() && TinyRouterInstance )
+export const useRouter = () => routerAPI( !getCurrentInstance() && routers.at( -1 ) )
 export const useRoute = () => routeState.value
 </script>
