@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
-import { defineComponent, markRaw, nextTick } from 'vue'
+import { createSSRApp, defineComponent, h, markRaw, nextTick } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const page = ( name, extra = {} ) => markRaw( defineComponent( { name, props: ['routeParams'], template: `<div>${name}</div>`, ...extra } ) )
@@ -51,7 +52,7 @@ describe( '1.10 navigation fixes', () => {
 		// Shaped like a real NavigateEvent: a link click, unless init says otherwise
 		const event = ( url, { destination, ...init } = {} ) => ( { destination: { url: 'http://localhost' + url, sameDocument: false, ...destination }, navigationType: 'push', hashChange: false, downloadRequest: null, formData: null, ...init, preventDefault: vi.fn() } )
 
-		it( 'leaves reloads, back/forward, history.pushState/replaceState, downloads and form posts to the browser', async () => {
+		it( 'leaves reloads, back/forward, history.pushState/replaceState, downloads, form posts and cancelled navigations to the browser', async () => {
 			const wrapper = mountRouter( { routes: [{ path: '/', component: Home }, { path: '/about', component: About }] } )
 			await nextTick()
 			const navigate = listeners.get( 'navigate' )
@@ -62,7 +63,8 @@ describe( '1.10 navigation fixes', () => {
 				event( '/about', { destination: { sameDocument: true } } ),
 				event( '/about', { navigationType: 'replace', destination: { sameDocument: true } } ),
 				event( '/about', { downloadRequest: '' } ),
-				event( '/about', { formData: {} } )
+				event( '/about', { formData: {} } ),
+				event( '/about', { defaultPrevented: true } ) // another navigate listener cancelled it
 			]
 			for ( const e of left ) navigate( e )
 			await nextTick()
@@ -196,17 +198,40 @@ describe( '1.10 navigation fixes', () => {
 		} )
 	} )
 
-	it( 'scrolls to a fragment without re-creating the page', async () => {
+	it( 'scrolls to a fragment without re-creating or leaving the page', async () => {
 		let mounts = 0
-		const Page = page( 'Page', { mounted() { mounts++ } } )
-		const wrapper = mountRouter( { routes: [{ path: '/', component: Page }] } )
+		// Its leave guard never lets go: a fragment of the same page must not ask it
+		const Page = page( 'Page', { template: '<div>Page <p id="team" /></div>', mounted() { mounts++ }, methods: { beforeRouteLeave() {} } } )
+		const wrapper = mountRouter( { routes: [{ path: '/', component: Page }] }, { attachTo: document.body } )
 		await nextTick()
 
 		await wrapper.vm.push( '/#team' )
 		await nextTick()
 
-		expect( Element.prototype.scrollIntoView ).not.toHaveBeenCalled() // no #team element in this page
 		expect( wrapper.vm.route ).toBe( '/#team' )
+		expect( Element.prototype.scrollIntoView ).toHaveBeenCalledTimes( 1 )
 		expect( mounts ).toBe( 1 )
+	} )
+
+	it( 'leaves the scroll position to the browser on back/forward', async () => {
+		const wrapper = mountRouter( { routes: [{ path: '/', component: Home }, { path: '/about', component: About }] } )
+		await nextTick()
+
+		window.location.pathname = '/about'
+		window.dispatchEvent( new Event( 'popstate' ) )
+		await nextTick()
+		expect( wrapper.findComponent( About ).exists() ).toBe( true )
+		expect( window.scrollTo ).not.toHaveBeenCalled()
+
+		await wrapper.vm.push( '/' )
+		expect( window.scrollTo ).toHaveBeenCalledTimes( 1 )
+	} )
+
+	it( 'keeps no reference to a router rendered on the server', async () => {
+		const Page = { render: () => h( 'p', 'Page' ) }
+		const html = await renderToString( createSSRApp( { render: () => h( router.default, { routes: [{ path: '/', component: Page }] } ) } ) )
+
+		expect( html ).toContain( 'Page' )
+		expect( router.useRouter().component ).toBeUndefined()
 	} )
 } )

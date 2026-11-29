@@ -11,17 +11,18 @@ Fix release: the router stops taking over navigations that belong to the browser
 - **Back/forward.** `history.back()` and `$router.back()` after a link click pushed a new entry instead of going back, so repeated backs bounced between two pages; the browser back button left stray forward entries. Traversals are now left to `popstate`.
 - **An app's own `history.pushState()` / `replaceState()`** were cancelled and replayed as router pushes (a new history entry and a remounted page). They now only change the URL.
 - **`location.replace()`** replaces the current entry instead of pushing one.
-- **Downloads and form posts** are left to the browser, even when a catch-all route matches.
+- **Downloads and form posts** are left to the browser, even when a catch-all route matches, and so is a navigation that another `navigate` listener already cancelled.
 - **Mixed params and catch-alls** such as `/files/:id/:rest(.*)*` returned their params under swapped names.
 - **Unmounted routers** kept answering `popstate` / `hashchange` and kept writing `routeState`. They now remove their listeners, and `$router` falls back to the previous router.
 - **Async `beforeEach`**: an older navigation could finish after a newer one and win. The latest navigation wins.
 - **Routes kept in `data()`** caused Vue's "received a Component that was made a reactive object" warning, and `$router.component` returned a proxy.
 - **Nested layouts** stay mounted while their child routes change; they remounted on every navigation.
-- **A fragment-only navigation** (`#team`) scrolls without re-creating the page.
+- **A fragment-only navigation** (`#team`) scrolls without re-creating the page or asking its `beforeRouteLeave`.
 
 ### Changed
+- Back/forward no longer jump to the top of the page: the browser restores the scroll position.
 - The README showed `beforeRouteLeave(next, to)`; the guard has only ever received `next`.
-- Internals: a `routers` stack replaces the single `TinyRouterInstance`, `apply()` is folded into `proceed()`, and route records stay off Vue's reactivity.
+- Internals: a `routers` stack replaces the single `TinyRouterInstance`. It is filled in `beforeMount`, so server rendering keeps no reference to its routers. `apply()` is folded into `proceed()`, route records carry their compiled matcher, and route records stay off Vue's reactivity.
 
 ### Types
 - `$router` is declared on `'vue'`, as Vue's docs recommend, instead of `'@vue/runtime-core'`. With pnpm's strict layout `@vue/runtime-core` does not resolve from the app, so `this.$router` was untyped (TS2339).

@@ -423,7 +423,7 @@ defaultRoute.value = '/dashboard'
 Vue Tiny Router automatically handles:
 
 - **Link interception**: Clicks on `<a>` tags are intercepted if they match a route
-- **Back/Forward buttons**: Browser navigation is handled automatically
+- **Back/Forward buttons**: Browser navigation is handled automatically, and the browser restores the scroll position
 - **History API**: Uses `pushState` for navigation in history and hash modes
 - **Left to the browser**: reloads, downloads, form posts, links outside the base path, and your own `history.pushState()` / `replaceState()` calls, which only change the URL
 

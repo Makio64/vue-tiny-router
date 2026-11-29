@@ -11,7 +11,7 @@ Route guards are functions that are called before a navigation event, allowing y
 
 ## `beforeRouteLeave`
 
-The `beforeRouteLeave` guard is triggered when the user attempts to navigate away from the component where the guard is defined.
+The `beforeRouteLeave` guard is triggered when the user attempts to navigate away from the component where the guard is defined. Moving to another `#fragment` of the same page does not leave it, so the guard is not called.
 
 To use it, add a `beforeRouteLeave` method to your component. This method will receive one argument:
 - `next`: A function that you must call to resolve the navigation. If you don't call `next()`, the navigation will be blocked.
